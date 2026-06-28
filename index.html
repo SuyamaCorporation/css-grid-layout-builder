@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSS Gridレイアウト ビジュアルビルダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+#gridPreview {
+  display: grid;
+  width: 100%;
+  min-height: 300px;
+  gap: 8px;
+  background: #1f2937;
+  border-radius: 0.75rem;
+  padding: 12px;
+}
+.grid-cell {
+  background: #374151;
+  border: 2px solid #4b5563;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #9ca3af;
+  transition: border-color 0.15s, background 0.15s;
+  user-select: none;
+}
+.grid-cell:hover { border-color: #6366f1; }
+.grid-cell.selected { border-color: #6366f1; border-style: dashed; background: #312e81; }
+.grid-cell.has-area {
+  border-style: solid;
+  font-weight: bold;
+  color: white;
+  font-size: 13px;
+}
+pre { font-family: 'Courier New', monospace; }
+</style>
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
+<div class="max-w-7xl mx-auto px-4 py-8">
+  <h1 class="text-3xl font-bold text-center text-indigo-400 mb-2">🎨 CSS Grid ビジュアルビルダー</h1>
+  <p class="text-center text-gray-400 mb-8">グリッドを視覚的に設計してCSSコードを自動生成</p>
+
+  <div class="flex gap-6">
+    <!-- 左コントロール -->
+    <div class="w-72 flex-shrink-0 space-y-4">
+      <!-- グリッド設定 -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-4">グリッド設定</h2>
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs text-gray-400">列数: <span id="colsVal" class="text-indigo-400">3</span></label>
+            <input type="range" id="cols" min="1" max="12" value="3" onchange="updateGrid()" oninput="document.getElementById('colsVal').textContent=this.value" class="w-full mt-1 accent-indigo-500">
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">行数: <span id="rowsVal" class="text-indigo-400">3</span></label>
+            <input type="range" id="rows" min="1" max="8" value="3" onchange="updateGrid()" oninput="document.getElementById('rowsVal').textContent=this.value" class="w-full mt-1 accent-indigo-500">
+          </div>
+          <div>
+            <label class="text-xs text-gray-400">ギャップ: <span id="gapVal" class="text-indigo-400">8</span>px</label>
+            <input type="range" id="gap" min="0" max="40" value="8" onchange="updateGrid()" oninput="document.getElementById('gapVal').textContent=this.value;updateGrid()" class="w-full mt-1 accent-indigo-500">
+          </div>
+        </div>
+      </div>
+
+      <!-- カスタム列幅 -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-3">カスタム列幅</h2>
+        <div class="space-y-2">
+          <div class="flex gap-2">
+            <input id="customCols" type="text" placeholder="例: 1fr 2fr 1fr" class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+            <button onclick="applyCustomCols()" class="px-3 py-2 bg-indigo-700 hover:bg-indigo-600 rounded-lg text-xs transition">適用</button>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button onclick="setColsPreset('repeat(3,1fr)')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 rounded text-xs">均等3列</button>
+            <button onclick="setColsPreset('2fr 1fr')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 rounded text-xs">2fr+1fr</button>
+            <button onclick="setColsPreset('200px 1fr 200px')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 rounded text-xs">サイドバー</button>
+            <button onclick="setColsPreset('minmax(200px,1fr) 300px')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 rounded text-xs">minmax</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- エリア定義 -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-3">エリアを定義</h2>
+        <p class="text-xs text-gray-500 mb-3">セルをクリック/ドラッグで選択 → エリア名を入力</p>
+        <div class="flex gap-2 mb-3">
+          <input id="areaName" type="text" placeholder="例: header" class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+          <button onclick="assignArea()" class="px-3 py-2 bg-green-700 hover:bg-green-600 rounded-lg text-xs transition">設定</button>
+        </div>
+        <div class="flex flex-wrap gap-1 mb-2">
+          <button onclick="document.getElementById('areaName').value='header'" class="px-2 py-1 bg-gray-800 rounded text-xs">header</button>
+          <button onclick="document.getElementById('areaName').value='main'" class="px-2 py-1 bg-gray-800 rounded text-xs">main</button>
+          <button onclick="document.getElementById('areaName').value='sidebar'" class="px-2 py-1 bg-gray-800 rounded text-xs">sidebar</button>
+          <button onclick="document.getElementById('areaName').value='footer'" class="px-2 py-1 bg-gray-800 rounded text-xs">footer</button>
+          <button onclick="document.getElementById('areaName').value='nav'" class="px-2 py-1 bg-gray-800 rounded text-xs">nav</button>
+        </div>
+        <button onclick="clearSelected()" class="w-full py-1.5 bg-red-900 hover:bg-red-800 rounded-lg text-xs transition">選択クリア</button>
+      </div>
+
+      <!-- 定義済みエリア一覧 -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-3">定義済みエリア</h2>
+        <div id="areaList" class="space-y-1 text-xs text-gray-400">（なし）</div>
+        <button onclick="clearAll()" class="w-full mt-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs transition">全エリアリセット</button>
+      </div>
+    </div>
+
+    <!-- 右パネル -->
+    <div class="flex-1 space-y-4">
+      <!-- プレビュー -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-gray-300 mb-3">グリッドプレビュー</h2>
+        <div id="gridPreview"></div>
+      </div>
+
+      <!-- コード出力 -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-gray-300">生成されたCSSコード</h2>
+          <button onclick="copyCode()" class="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 rounded-lg text-xs transition">📋 コピー</button>
+        </div>
+        <pre id="codeOutput" class="bg-gray-800 rounded-lg p-4 text-xs text-green-300 overflow-x-auto whitespace-pre-wrap"></pre>
+      </div>
+
+      <!-- HTML出力 -->
+      <div class="bg-gray-900 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-gray-300">HTMLコード</h2>
+          <button onclick="copyHTML()" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded-lg text-xs transition">📋 コピー</button>
+        </div>
+        <pre id="htmlOutput" class="bg-gray-800 rounded-lg p-4 text-xs text-yellow-300 overflow-x-auto whitespace-pre-wrap"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'css_grid_builder_v1';
+let cols = 3, rows = 3, gap = 8;
+let customColsTemplate = null;
+let areas = {}; // { 'areaName': [{col, row}, ...] }
+let selectedCells = new Set(); // 'col,row'
+let isDragging = false;
+
+const AREA_COLORS = ['#4f46e5','#0891b2','#059669','#d97706','#dc2626','#7c3aed','#0284c7','#16a34a','#ea580c','#9333ea'];
+let areaColorMap = {};
+let colorIdx = 0;
+
+function getColor(name) {
+  if (!areaColorMap[name]) {
+    areaColorMap[name] = AREA_COLORS[colorIdx++ % AREA_COLORS.length];
+  }
+  return areaColorMap[name];
+}
+
+function updateGrid() {
+  cols = parseInt(document.getElementById('cols').value);
+  rows = parseInt(document.getElementById('rows').value);
+  gap = parseInt(document.getElementById('gap').value);
+  document.getElementById('colsVal').textContent = cols;
+  document.getElementById('rowsVal').textContent = rows;
+  document.getElementById('gapVal').textContent = gap;
+  renderGrid();
+  generateCode();
+  save();
+}
+
+function renderGrid() {
+  const preview = document.getElementById('gridPreview');
+  const colTemplate = customColsTemplate || `repeat(${cols}, 1fr)`;
+  preview.style.gridTemplateColumns = colTemplate;
+  preview.style.gridTemplateRows = `repeat(${rows}, minmax(60px,auto))`;
+  preview.style.gap = gap + 'px';
+  preview.innerHTML = '';
+
+  // Build cell→area map
+  const cellAreaMap = {};
+  Object.entries(areas).forEach(([name, cells]) => {
+    cells.forEach(({c, r}) => { cellAreaMap[`${c},${r}`] = name; });
+  });
+
+  for (let r = 1; r <= rows; r++) {
+    for (let c = 1; c <= cols; c++) {
+      const key = `${c},${r}`;
+      const areaName = cellAreaMap[key];
+      const div = document.createElement('div');
+      div.className = 'grid-cell';
+      div.dataset.key = key;
+      if (selectedCells.has(key)) div.classList.add('selected');
+      if (areaName) {
+        div.classList.add('has-area');
+        div.style.backgroundColor = getColor(areaName) + '80';
+        div.style.borderColor = getColor(areaName);
+        div.textContent = areaName;
+      } else {
+        div.textContent = `${c},${r}`;
+      }
+      div.addEventListener('mousedown', (e) => { isDragging = true; toggleCell(key); });
+      div.addEventListener('mouseenter', (e) => { if (isDragging) toggleCell(key); });
+      div.addEventListener('mouseup', () => { isDragging = false; });
+      preview.appendChild(div);
+    }
+  }
+  document.addEventListener('mouseup', () => { isDragging = false; });
+}
+
+function toggleCell(key) {
+  if (selectedCells.has(key)) selectedCells.delete(key);
+  else selectedCells.add(key);
+  renderGrid();
+}
+
+function clearSelected() {
+  selectedCells.clear();
+  renderGrid();
+}
+
+function assignArea() {
+  const name = document.getElementById('areaName').value.trim().replace(/\s+/g, '-');
+  if (!name || selectedCells.size === 0) return;
+
+  // Remove selected cells from any existing areas
+  Object.keys(areas).forEach(areaName => {
+    areas[areaName] = areas[areaName].filter(({c, r}) => !selectedCells.has(`${c},${r}`));
+    if (areas[areaName].length === 0) delete areas[areaName];
+  });
+
+  if (!areas[name]) areas[name] = [];
+  selectedCells.forEach(key => {
+    const [c, r] = key.split(',').map(Number);
+    areas[name].push({c, r});
+  });
+
+  selectedCells.clear();
+  renderGrid();
+  generateCode();
+  updateAreaList();
+  save();
+}
+
+function clearAll() {
+  areas = {};
+  areaColorMap = {};
+  colorIdx = 0;
+  selectedCells.clear();
+  renderGrid();
+  generateCode();
+  updateAreaList();
+  save();
+}
+
+function updateAreaList() {
+  const list = document.getElementById('areaList');
+  if (Object.keys(areas).length === 0) {
+    list.textContent = '（なし）';
+    return;
+  }
+  list.innerHTML = Object.entries(areas).map(([name, cells]) => `
+    <div class="flex items-center justify-between">
+      <span style="color:${getColor(name)}" class="font-mono">.${name}</span>
+      <span class="text-gray-500">${cells.length}セル</span>
+      <button onclick="deleteArea('${name}')" class="text-red-500 hover:text-red-300 ml-2">✕</button>
+    </div>
+  `).join('');
+}
+
+function deleteArea(name) {
+  delete areas[name];
+  renderGrid();
+  generateCode();
+  updateAreaList();
+  save();
+}
+
+function generateCode() {
+  const colTemplate = customColsTemplate || `repeat(${cols}, 1fr)`;
+
+  // Build grid-template-areas
+  const cellAreaMap = {};
+  Object.entries(areas).forEach(([name, cells]) => {
+    cells.forEach(({c, r}) => { cellAreaMap[`${c},${r}`] = name; });
+  });
+
+  let templateAreas = '';
+  const hasAreas = Object.keys(areas).length > 0;
+  if (hasAreas) {
+    const rowStrings = [];
+    for (let r = 1; r <= rows; r++) {
+      const rowCells = [];
+      for (let c = 1; c <= cols; c++) {
+        rowCells.push(cellAreaMap[`${c},${r}`] || '.');
+      }
+      rowStrings.push('"' + rowCells.join(' ') + '"');
+    }
+    templateAreas = `\n  grid-template-areas:\n    ${rowStrings.join('\n    ')};`;
+  }
+
+  const css = `.container {
+  display: grid;
+  grid-template-columns: ${colTemplate};
+  grid-template-rows: repeat(${rows}, auto);
+  gap: ${gap}px;${templateAreas}
+}
+
+${Object.keys(areas).map(name => `.${name} { grid-area: ${name}; }`).join('\n')}`;
+
+  document.getElementById('codeOutput').textContent = css;
+
+  // HTML
+  const html = `<div class="container">
+${Object.keys(areas).map(name => `  <div class="${name}">${name}</div>`).join('\n')}
+</div>`;
+  document.getElementById('htmlOutput').textContent = html;
+}
+
+function applyCustomCols() {
+  const v = document.getElementById('customCols').value.trim();
+  customColsTemplate = v || null;
+  renderGrid();
+  generateCode();
+  save();
+}
+
+function setColsPreset(val) {
+  document.getElementById('customCols').value = val;
+  customColsTemplate = val;
+  renderGrid();
+  generateCode();
+  save();
+}
+
+function copyCode() {
+  navigator.clipboard.writeText(document.getElementById('codeOutput').textContent);
+  const btn = event.target;
+  btn.textContent = '✓ コピー完了';
+  setTimeout(() => btn.textContent = '📋 コピー', 2000);
+}
+
+function copyHTML() {
+  navigator.clipboard.writeText(document.getElementById('htmlOutput').textContent);
+  const btn = event.target;
+  btn.textContent = '✓ コピー完了';
+  setTimeout(() => btn.textContent = '📋 コピー', 2000);
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ cols, rows, gap, customColsTemplate, areas, areaColorMap, colorIdx }));
+}
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if (d.cols) { cols = d.cols; document.getElementById('cols').value = cols; document.getElementById('colsVal').textContent = cols; }
+    if (d.rows) { rows = d.rows; document.getElementById('rows').value = rows; document.getElementById('rowsVal').textContent = rows; }
+    if (d.gap !== undefined) { gap = d.gap; document.getElementById('gap').value = gap; document.getElementById('gapVal').textContent = gap; }
+    if (d.customColsTemplate) { customColsTemplate = d.customColsTemplate; document.getElementById('customCols').value = d.customColsTemplate; }
+    if (d.areas) areas = d.areas;
+    if (d.areaColorMap) areaColorMap = d.areaColorMap;
+    if (d.colorIdx) colorIdx = d.colorIdx;
+  } catch {}
+}
+
+load();
+renderGrid();
+generateCode();
+updateAreaList();
+</script>
+</body>
+</html>
